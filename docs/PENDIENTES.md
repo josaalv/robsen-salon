@@ -4,6 +4,59 @@ Cosas que quedaron pausadas por decisión explícita del usuario (no por
 olvido) — cuando se retome cada una, seguir estos pasos tal cual, no
 reinventarlos.
 
+## WhatsApp — volver a vincular el número con YCloud (coexistence)
+
+**Estado:** pausado el 2026-12-01. El usuario no tenía el celular del salón a
+la mano para hacer la vinculación en el momento.
+
+**Qué se encontró (diagnóstico ya hecho, no repetirlo):**
+- El envío real de WhatsApp lleva **caído desde el 18 de octubre de 2026**.
+  El último mensaje que de verdad salió por la API fue una prueba mía ese
+  día (`wa_mensajes` con `flujo: 'prueba_mensaje'`, `enviado_at` 2026-10-18
+  00:40 UTC) — nada desde entonces.
+- Confirmado con una prueba de envío controlada (una fila de prueba en
+  `wa_mensajes` al teléfono de prueba, disparando `wa-enviar` manualmente):
+  YCloud responde `403 WHATSAPP_PHONE_NUMBER_UNAVAILABLE — Phone number
+  +523311751393 has not been registered.` El WABA (`2828283060886913`)
+  tampoco responde al listar/sincronizar plantillas
+  (`WHATSAPP_BUSINESS_ACCOUNT_UNAVAILABLE — hasn't bound WABA`) — mismo
+  problema de fondo: el número perdió su vínculo de coexistence con YCloud.
+- Por separado (ya corregido, no es lo mismo): `config.wa_modo_prueba`
+  llevaba todo este tiempo en `true` en producción, lo cual tapaba el
+  síntoma — ningún mensaje automático le llegaba a una clienta real de
+  todas formas, aunque el envío hubiera funcionado. Se apagó el
+  2026-12-01 (`update config set wa_modo_prueba = false where id='main'`).
+  **No volver a prenderlo** salvo que se esté probando algo a propósito,
+  y apagarlo de nuevo al terminar esa prueba — ver `ModoPrueba` en
+  `Automatizacion.tsx`.
+
+**Disparador para retomar:** el usuario pide reconectar/vincular de nuevo
+el WhatsApp, o reporta que los mensajes automáticos siguen sin llegar.
+
+**Paso a paso:**
+1. Necesita el celular físico del salón (el que tiene la app de WhatsApp
+   Business con el número +52 1 33 1175 1393) en mano, con la app
+   instalada y accesible.
+2. En el dashboard de YCloud (WhatsApp Manager → WhatsApp accounts →
+   el número), volver a iniciar el flujo de coexistence — normalmente
+   un código QR o código numérico que se escanea/ingresa desde
+   WhatsApp Business → Dispositivos vinculados (o Ajustes → Cuenta →
+   Vincular con el Administrador de WhatsApp Business), igual que la
+   primera vez que se conectó este número.
+3. Una vez reconectado, verificar con una prueba controlada antes de
+   avisar que ya funciona — insertar una fila de prueba en `wa_mensajes`
+   (estado `'aprobado'`, teléfono de prueba) y disparar `wa-enviar`
+   manualmente (mismo patrón usado para diagnosticar esto), confirmando
+   `estado: 'entregado'` sin error.
+4. Revisar `action: 'list'` de `wa-templates` también — si seguía
+   fallando con `WHATSAPP_BUSINESS_ACCOUNT_UNAVAILABLE` antes de
+   reconectar, debería responder normal después.
+5. Solo después de confirmar el envío real, considerar reactivar
+   cualquier cola pendiente (`wa_mensajes` en estado `'aprobado'`) que se
+   haya acumulado mientras estuvo caído — revisarla primero, pueden
+   tener fecha/contexto ya vencido (ej. un recordatorio de una cita que
+   ya pasó) y no tiene caso mandarlo tarde.
+
 ## Mercado Pago — activar credenciales reales de producción
 
 **Estado:** pausado el 2026-09 por surgir cosas más urgentes. El sistema
