@@ -383,7 +383,6 @@ export function ScreenVentas({ onNavigate }: { onNavigate: (r: string) => void }
   const [detalle, setDetalle] = useState<Venta | null>(null)
   const [cierreCaja, setCierreCaja] = useState(false)
   const [filtroTipo, setFiltroTipo] = useState('Todas')
-  const [filtroPeriodo, setFiltroPeriodo] = useState('Todo')
   const [filtroPago, setFiltroPago] = useState('Todos')
   const [dia, setDia] = useState('')     // 'YYYY-MM-DD' — selector por día como en la agenda
   const [desde, setDesde] = useState('') // rango de fechas (corte): desde…
@@ -444,19 +443,18 @@ export function ScreenVentas({ onNavigate }: { onNavigate: (r: string) => void }
   const rangoDesde = desde ? Date.parse(desde + 'T00:00:00') : -Infinity
   const rangoHasta = hasta ? Date.parse(hasta + 'T23:59:59.999') : Infinity
 
-  // Predicado temporal del periodo mostrado — rango de fechas > día > filtro
-  // rápido (Hoy/Mes/Todo). Recibe un timestamp suelto (no una venta) para
-  // poder aplicarse tanto al día de creación como al día del saldo cobrado
-  // de un apartado completado (ventaEnPeriodo) — un apartado creado un día
-  // y completado otro tiene actividad real en los dos.
+  // Predicado temporal del periodo mostrado — rango de fechas > día > todo.
+  // Los chips rápidos "Hoy/Mes" se quitaron: filtraban la lista pero no
+  // mostraban el "Corte del periodo" (ese panel solo aparece con día/rango
+  // activo), así que daban un desglose incompleto — solo el selector manual
+  // de fecha/rango queda, que sí muestra el corte completo. Recibe un
+  // timestamp suelto (no una venta) para poder aplicarse tanto al día de
+  // creación como al día del saldo cobrado de un apartado completado
+  // (ventaEnPeriodo) — un apartado creado un día y completado otro tiene
+  // actividad real en los dos.
   const periodFilterPredicate = (t: number): boolean => {
     if (rangoActivo) return t >= rangoDesde && t <= rangoHasta
     if (dia && diaDate) return esMismoDia(t, diaDate)
-    if (filtroPeriodo === 'Mes') {
-      const d = new Date(t)
-      return d.getFullYear() === hoyDate.getFullYear() && d.getMonth() === hoyDate.getMonth()
-    }
-    if (filtroPeriodo === 'Hoy') return esMismoDia(t, hoyDate)
     return true
   }
 
@@ -504,7 +502,7 @@ export function ScreenVentas({ onNavigate }: { onNavigate: (r: string) => void }
   const PAGE = 25
   const [page, setPage] = useState(1)
   const totalPages = Math.max(1, Math.ceil(listaOrdenada.length / PAGE))
-  useEffect(() => { setPage(1) }, [q, filtroTipo, filtroPeriodo, filtroPago, dia, desde, hasta, sort])
+  useEffect(() => { setPage(1) }, [q, filtroTipo, filtroPago, dia, desde, hasta, sort])
   const pageIdx = Math.min(page, totalPages) - 1
   const pageRows = listaOrdenada.slice(pageIdx * PAGE, pageIdx * PAGE + PAGE)
 
@@ -562,7 +560,7 @@ export function ScreenVentas({ onNavigate }: { onNavigate: (r: string) => void }
       v.ticket, v.fecha, v.cliente, resumenItems(v), v.pago,
       subtotalV(v), v.desc || 0, v.anticipo || 0, totalVenta(v), comisionVenta(v), v.estado,
     ]))
-    const suf = dia || (rangoActivo ? `${desde || 'inicio'}_a_${hasta || 'hoy'}` : filtroPeriodo.toLowerCase())
+    const suf = dia || (rangoActivo ? `${desde || 'inicio'}_a_${hasta || 'hoy'}` : 'todo')
     descargarCSV(`ventas-${suf}`, filas)
   }
 
@@ -753,17 +751,6 @@ export function ScreenVentas({ onNavigate }: { onNavigate: (r: string) => void }
               {(dia || desde || hasta) && (
                 <button className="chip" onClick={() => { setDia(''); setDesde(''); setHasta('') }} title="Limpiar fechas"><Ic n="x" size={12} /></button>
               )}
-            </div>
-            <div style={{ width: 1, height: 20, background: 'var(--line-soft)' }} />
-            <div className="vc gap6">
-              {['Todo', 'Hoy', 'Mes'].map(f => {
-                const off = !!dia || rangoActivo
-                return (
-                  <button key={f} className="chip" disabled={off}
-                    style={{ ...(filtroPeriodo === f && !off ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : {}), ...(off ? { opacity: .4 } : {}) }}
-                    onClick={() => setFiltroPeriodo(f)}>{f}</button>
-                )
-              })}
             </div>
             <div style={{ width: 1, height: 20, background: 'var(--line-soft)' }} />
             <div className="vc gap6">

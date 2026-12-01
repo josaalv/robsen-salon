@@ -89,22 +89,23 @@ export function CitaModal({ cita, bloqueos, onClose, onSaved }: {
   const todayIso = dateToIso(todayBase)
   const tomorrowIso = dateToIso(new Date(todayBase.getTime() + 86400000))
 
-  const fechasList: { iso: string; label: string }[] = []
-  for (let i = 0; fechasList.length < 15; i++) {
-    const d = new Date(todayBase.getTime() + i * 86400000)
-    const dayIdx = (d.getDay() + 6) % 7  // 0=Lun, 6=Dom
-    if (!diasAbiertos[dayIdx]) continue
-    const iso = dateToIso(d)
-    const label = iso === todayIso
-      ? `Hoy · ${DIAS_ES[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`
-      : iso === tomorrowIso
-        ? `Mañana · ${DIAS_ES[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`
-        : `${DIAS_ES[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`
-    fechasList.push({ iso, label })
+  // Etiqueta amigable ("Hoy · Jueves 14 Nov") de una fecha ISO — ya no limita
+  // qué se puede elegir (antes un <select> solo ofrecía los próximos 15 días
+  // abiertos, lo que en la práctica topaba el agendamiento a ~2 semanas; una
+  // cita tiene que poder agendarse con la anticipación que haga falta).
+  const diaLabel = (iso: string): string => {
+    const d = new Date(iso + 'T12:00:00')
+    const base = `${DIAS_ES[d.getDay()]} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`
+    return iso === todayIso ? `Hoy · ${base}` : iso === tomorrowIso ? `Mañana · ${base}` : base
   }
 
-  const initDate = cita.fecha && fechasList.some(f => f.iso === cita.fecha) ? cita.fecha : todayIso
+  const initDate = cita.fecha || todayIso
   const [selectedDate, setSelectedDate] = useState(initDate)
+  // El salón no abre todos los días (diasAbiertos) — el <select> de antes
+  // nunca ofrecía un día cerrado como opción, así que al cambiar a un
+  // <input type="date"> libre hay que validar esto explícitamente en vez de
+  // perder esa protección.
+  const diaCerrado = !diasAbiertos[(new Date(selectedDate + 'T12:00:00').getDay() + 6) % 7]
   const [cl, setCl] = useState(cita.cl || '')
 
   const defEst = cita.est || data.estilistas[0].id
@@ -216,6 +217,7 @@ export function CitaModal({ cita, bloqueos, onClose, onSaved }: {
 
   const guardar = async () => {
     if (!cl.trim() || !lineasValidas || saving) return
+    if (diaCerrado) { toast('El salón no abre ese día — elige otra fecha.'); return }
     const id = cita.id || ('a' + Date.now())
     const antFinal = Math.min(precioTotal, Math.max(0, +ant || 0))
     const serviciosCita: CitaServicio[] = lineasInfo.map(l => ({
@@ -319,9 +321,14 @@ export function CitaModal({ cita, bloqueos, onClose, onSaved }: {
           </div>
           <div className="field">
             <label>Fecha</label>
-            <select className="select" value={selectedDate} onChange={e => setSelectedDate(e.target.value)}>
-              {fechasList.map(f => <option key={f.iso} value={f.iso}>{f.label}</option>)}
-            </select>
+            <input
+              className="input" type="date" min={todayIso} value={selectedDate}
+              style={diaCerrado ? { borderColor: 'var(--st-canc)' } : undefined}
+              onChange={e => e.target.value && setSelectedDate(e.target.value)}
+            />
+            <div className="dim" style={{ fontSize: 11.5, marginTop: 4, color: diaCerrado ? 'var(--st-canc)' : undefined }}>
+              {diaCerrado ? 'El salón no abre ese día — elige otra fecha.' : diaLabel(selectedDate)}
+            </div>
           </div>
           <div className="field">
             <label>Servicios <span className="muted" style={{ fontWeight: 400 }}>(cada uno con su empleado y hora)</span></label>
@@ -428,7 +435,7 @@ export function CitaModal({ cita, bloqueos, onClose, onSaved }: {
         <div className="card-pad vc gap12" style={{ justifyContent: 'flex-end' }}>
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
           {(() => {
-            const puede = !!cl.trim() && lineasValidas && !saving
+            const puede = !!cl.trim() && lineasValidas && !saving && !diaCerrado
             return (
               <button
                 className="btn gold"
