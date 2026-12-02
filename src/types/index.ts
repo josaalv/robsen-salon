@@ -356,6 +356,13 @@ export interface SalonConfig {
   // más haya en la cola. Se apaga para lanzar el envío a todas las clientas.
   waModoPrueba: boolean
   waTestTel?: string
+
+  // Modo mantenimiento: bloquea el acceso a todo el sistema (incluso a
+  // quien ya tenía sesión iniciada) con una pantalla honesta de "en
+  // mantenimiento, contacta a soporte" — para ventanas de trabajo como
+  // rotar credenciales de todo el equipo sin que alguien entre a medias.
+  mantenimiento?: boolean
+  mantenimientoMensaje?: string
 }
 
 export interface RBData {
