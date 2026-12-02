@@ -1100,6 +1100,81 @@ function AjustesGuia() {
   )
 }
 
+// ─── Sistema (modo mantenimiento) ──────────────────────────────────────────
+// Bloquea TODO el acceso (incluso sesiones ya abiertas) con una pantalla
+// honesta de "en mantenimiento" — pensado para ventanas de trabajo como
+// rotar credenciales de todo el equipo. Activarlo tiene efecto inmediato
+// para todos, así que pide confirmar con un segundo clic (mismo patrón que
+// el envío masivo de Audiencias), no al apagarlo.
+function AjustesSistema() {
+  const { data, updateConfig } = useStore()
+  const cfg = data.config
+  const [mensaje, setMensaje] = useState(cfg.mantenimientoMensaje || '')
+  const [guardandoMsg, setGuardandoMsg] = useState(false)
+  const [confirmActivar, setConfirmActivar] = useState(false)
+
+  const activo = !!cfg.mantenimiento
+
+  const toggle = async () => {
+    if (!activo && !confirmActivar) { setConfirmActivar(true); return }
+    setConfirmActivar(false)
+    try {
+      await updateConfig({ mantenimiento: !activo })
+      toast(activo ? 'Mantenimiento desactivado — el sistema vuelve a estar disponible.' : 'Mantenimiento activado — nadie puede entrar hasta que lo apagues.')
+    } catch {
+      toast('No se pudo guardar el cambio. Intenta de nuevo.')
+    }
+  }
+
+  const guardarMensaje = async () => {
+    setGuardandoMsg(true)
+    try { await updateConfig({ mantenimientoMensaje: mensaje.trim() || undefined }); toast('Mensaje actualizado.') }
+    catch { toast('No se pudo guardar. Intenta de nuevo.') }
+    finally { setGuardandoMsg(false) }
+  }
+
+  return (
+    <div className="card card-pad">
+      <CardHead title="Sistema" sub="Acciones que afectan a todo el equipo a la vez — úsalas con cuidado" />
+      <SettingRow
+        title="Modo mantenimiento"
+        desc={activo
+          ? 'Activo: nadie puede entrar al sistema ahora mismo (ni quien ya tenía sesión abierta) — ve el mensaje de abajo en vez del login.'
+          : 'Apagado: el sistema funciona normal. Actívalo antes de una ventana de trabajo que requiera que nadie esté usando el sistema a la vez (ej. rotar las contraseñas de todo el equipo).'}
+      >
+        {confirmActivar ? (
+          <button
+            className="btn sm"
+            style={{ background: 'var(--st-canc)', color: '#fff', border: 'none' }}
+            onClick={toggle}
+            onMouseLeave={() => setConfirmActivar(false)}
+          >
+            ¿Bloquear el acceso a todos? Confirmar
+          </button>
+        ) : (
+          <Switch on={activo} onClick={toggle} />
+        )}
+      </SettingRow>
+      <SettingRow
+        title="Mensaje que verá el equipo"
+        desc="Se muestra tal cual, en vez de la pantalla de acceso. Déjalo vacío para usar el mensaje por defecto."
+        last
+      >
+        <div className="vc gap8">
+          <input
+            className="input" style={{ width: 320 }} value={mensaje}
+            onChange={e => setMensaje(e.target.value)}
+            placeholder="El sistema está en mantenimiento…"
+          />
+          <button className="btn ghost sm" disabled={guardandoMsg || mensaje === (cfg.mantenimientoMensaje || '')} onClick={guardarMensaje}>
+            {guardandoMsg ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      </SettingRow>
+    </div>
+  )
+}
+
 // ─── Pantalla principal ───────────────────────────────────────────────────────
 export function ScreenAjustes({ onNavigate: _onNavigate, user }: { onNavigate: (r: string) => void; user: any }) {
   const esGestion = user.rol === 'admin' || user.rol === 'gerente'
@@ -1114,6 +1189,7 @@ export function ScreenAjustes({ onNavigate: _onNavigate, user }: { onNavigate: (
     ['Notificaciones',  'bell',             esGestion],
     ['Anticipos y pagos','credit-card',     esGestion],
     ['Apariencia',      'palette',          true],
+    ['Sistema',         'wrench',           user.rol === 'admin'],
   ].filter(t => t[2]) as [string, string, boolean][]
 
   const [tab, setTab] = useState('Mi perfil')
@@ -1129,6 +1205,7 @@ export function ScreenAjustes({ onNavigate: _onNavigate, user }: { onNavigate: (
       case 'Notificaciones':   return <AjustesNotif />
       case 'Anticipos y pagos':return <AjustesPagos />
       case 'Apariencia':       return <AjustesApariencia />
+      case 'Sistema':          return <AjustesSistema />
       default: return null
     }
   }

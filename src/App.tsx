@@ -6,7 +6,7 @@ import { useStore } from './data/store'
 import { db } from './lib/db'
 import { usuarios, roles } from './data/mockData'
 import { rolPuede, normalizarBusqueda } from './lib/helpers'
-import { hasSupabase } from './lib/supabase'
+import { hasSupabase, supabase } from './lib/supabase'
 import { startSyncEngine, subscribeOutbox } from './lib/outbox'
 import type { NavGroup } from './types'
 
@@ -651,12 +651,54 @@ function LoginGate() {
   return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh', color:'var(--text-3)' }}>Cargando…</div>
 }
 
+// Modo mantenimiento: se revisa ANTES de AuthProvider/LoginGate a propósito
+// — tiene que bloquear tanto a quien todavía no inicia sesión como a quien
+// ya tenía una sesión abierta (ej. mientras se rotan credenciales de todo
+// el equipo, nadie debe quedar usando el sistema a medias). config.select
+// ya es público para 'anon', así que esta consulta no depende de estar
+// autenticado. Mensaje honesto, no una falla simulada.
+function MantenimientoGate({ children }: { children: React.ReactNode }) {
+  const [estado, setEstado] = useState<'cargando' | 'ok' | { mensaje: string }>('cargando')
+
+  useEffect(() => {
+    if (!supabase) { setEstado('ok'); return }
+    let vivo = true
+    supabase.from('config').select('mantenimiento,mantenimiento_mensaje').eq('id', 'main').maybeSingle()
+      .then(
+        ({ data }) => {
+          if (!vivo) return
+          setEstado(data?.mantenimiento
+            ? { mensaje: data.mantenimiento_mensaje || 'El sistema está en mantenimiento y no se puede utilizar por el momento. Por favor contacta a soporte técnico.' }
+            : 'ok')
+        },
+        () => { if (vivo) setEstado('ok') }, // sin conexión: no bloquear por esto
+      )
+    return () => { vivo = false }
+  }, [])
+
+  if (estado === 'cargando') {
+    return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh', color:'var(--text-3)' }}>Cargando…</div>
+  }
+  if (estado !== 'ok') {
+    return (
+      <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:'100vh', gap:16, padding:24, textAlign:'center' }}>
+        <Ic n="wrench" size={48} style={{ color:'var(--text-3)' }} />
+        <div style={{ fontWeight:600, fontSize:17, color:'var(--text)' }}>Sistema en mantenimiento</div>
+        <div style={{ fontSize:13.5, maxWidth:420, color:'var(--text-3)' }}>{estado.mensaje}</div>
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
+    <MantenimientoGate>
     <AuthProvider>
       <LoginGate />
     </AuthProvider>
+    </MantenimientoGate>
     </ErrorBoundary>
   )
 }

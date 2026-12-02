@@ -95,6 +95,8 @@ const mapConfig = (r: any): SalonConfig => ({
   notifs: r.notifs,
   waModoPrueba: r.wa_modo_prueba ?? true,
   waTestTel: r.wa_test_tel ?? undefined,
+  mantenimiento: r.mantenimiento ?? false,
+  mantenimientoMensaje: r.mantenimiento_mensaje ?? undefined,
 })
 
 const toConfigRow = (c: SalonConfig) => ({
@@ -108,6 +110,8 @@ const toConfigRow = (c: SalonConfig) => ({
   logo: c.logo ?? null,
   wa_modo_prueba: c.waModoPrueba,
   wa_test_tel: c.waTestTel ?? null,
+  mantenimiento: c.mantenimiento ?? false,
+  mantenimiento_mensaje: c.mantenimientoMensaje ?? null,
 })
 
 // Mapper explícito para clientas — evita enviar columnas desconocidas
